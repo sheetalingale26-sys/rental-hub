@@ -37,6 +37,31 @@ export const IMAGES = {
   sheetalPistachioCape: '/src/assets/images/sheetal_pistachio_indowestern_1798386381304.jpg',
 };
 
+export const WOMEN_OUTFIT_CATEGORIES: string[] = [
+  'Lehenga',
+  'Saree',
+  'Gown',
+  'Anarkali',
+  'Indo-Western',
+  'Cocktail',
+];
+
+export const MEN_OUTFIT_CATEGORIES: string[] = [
+  'Men Collection',
+  'Sherwani',
+  'Kurta',
+  'Kurta Pajama',
+  'Bandhgala',
+  'Nehru Jacket',
+];
+
+export const PRESET_OUTFIT_CATEGORIES: string[] = [
+  ...WOMEN_OUTFIT_CATEGORIES,
+  ...MEN_OUTFIT_CATEGORIES,
+];
+
+export const CUSTOM_CATEGORY_VALUE = '__custom__';
+
 export const INDIAN_CITIES: CityInfo[] = [
   {
     name: 'Mumbai',

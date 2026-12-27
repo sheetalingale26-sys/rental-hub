@@ -10,7 +10,7 @@ import {
   Star,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { INDIAN_CITIES } from '../../data/seedData';
+import { INDIAN_CITIES, MEN_OUTFIT_CATEGORIES } from '../../data/seedData';
 import { Booking, DressCategory, DressListing, SellerType } from '../../types/rental';
 import { addDaysIso, formatINR, formatShortDate, haversineKm, todayIso } from '../../utils/format';
 import { BackButton, EmptyState, SafeImage } from '../ui/Primitives';
@@ -86,14 +86,17 @@ function getDressBookingInfo(
   return { isBooked: false, bookedLabel: '', hasUpcomingBooking: false };
 }
 
-const CATEGORIES: Array<'All' | DressCategory> = [
+const BASE_CATEGORIES: Array<'All' | DressCategory> = [
   'All',
+  'Men Collection',
   'Lehenga',
   'Saree',
   'Gown',
   'Anarkali',
   'Sherwani',
+  'Kurta',
   'Indo-Western',
+  'Cocktail',
 ];
 
 const PRICE_FLOOR = 1500;
@@ -175,11 +178,25 @@ export const MarketplacePage: React.FC<{
       });
   }, [dresses, sellers, bookings, location.lat, location.lng, startDate, endDate, today]);
 
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>(BASE_CATEGORIES);
+    dresses.forEach((d) => {
+      if (d.category && d.category.trim()) set.add(d.category.trim());
+    });
+    return Array.from(set);
+  }, [dresses]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = enriched.filter(({ dress, seller, bookingInfo }) => {
       if (sellerType !== 'all' && dress.sellerType !== sellerType) return false;
-      if (category !== 'All' && dress.category !== category) return false;
+      if (category !== 'All') {
+        if (category === 'Men Collection') {
+          if (!MEN_OUTFIT_CATEGORIES.includes(dress.category)) return false;
+        } else if (dress.category !== category) {
+          return false;
+        }
+      }
       if (sizeFilter !== 'All' && !dress.sizes.includes(sizeFilter)) return false;
       if (cityFilter !== 'ALL' && dress.city !== cityFilter) return false;
       if (dress.weekendPrice < minPrice || dress.weekendPrice > maxPrice) return false;
@@ -562,7 +579,7 @@ export const MarketplacePage: React.FC<{
 
       {/* Category Quick Row */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-5">
-        {CATEGORIES.map((cat) => (
+        {availableCategories.map((cat) => (
           <button
             key={cat}
             onClick={() => setCategory(cat)}

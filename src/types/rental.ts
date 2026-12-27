@@ -18,14 +18,21 @@ export type BookingStatus =
 
 export type FulfillmentMethod = 'delivery' | 'pickup';
 
-export type DressCategory =
+export type BuiltInDressCategory =
   | 'Lehenga'
   | 'Saree'
   | 'Gown'
   | 'Anarkali'
-  | 'Sherwani'
   | 'Indo-Western'
-  | 'Cocktail';
+  | 'Cocktail'
+  | 'Men Collection'
+  | 'Sherwani'
+  | 'Kurta'
+  | 'Kurta Pajama'
+  | 'Bandhgala'
+  | 'Nehru Jacket';
+
+export type DressCategory = BuiltInDressCategory | (string & {});
 
 export type RentalPackage = {
   id: string;
@@ -96,6 +103,7 @@ export type SellerProfile = {
   whatsapp: string;
   verificationStatus: VerificationStatus;
   verificationNote?: string;
+  rejectedAt?: string;
   submittedDocName?: string;
   submittedDocType?: string;
   rating: number;
@@ -239,10 +247,18 @@ export type SavedAddress = {
   label: string;
   recipient: string;
   phone: string;
+  alternatePhone?: string;
+  email?: string;
   line1: string;
+  landmark?: string;
   locality: string;
   city: string;
+  state?: string;
   pincode: string;
+  idType?: 'Aadhaar Card' | 'PAN Card' | 'Passport' | 'Driving Licence' | 'Voter ID';
+  idLast4?: string;
+  instructions?: string;
+  verifiedConsent?: boolean;
 };
 
 export type NotificationItem = {

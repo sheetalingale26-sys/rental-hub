@@ -12,7 +12,13 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { IMAGES, INDIAN_CITIES } from '../../data/seedData';
+import {
+  CUSTOM_CATEGORY_VALUE,
+  IMAGES,
+  INDIAN_CITIES,
+  MEN_OUTFIT_CATEGORIES,
+  WOMEN_OUTFIT_CATEGORIES,
+} from '../../data/seedData';
 import { DressCategory, SellerType } from '../../types/rental';
 import { InteractiveMascot, MascotMood } from '../auth/InteractiveMascot';
 import { DupattaVeilBackground } from '../auth/DupattaVeilBackground';
@@ -58,7 +64,7 @@ export const AuthPages: React.FC<{
   const [city, setCity] = useState('Mumbai');
   const [locality, setLocality] = useState('Bandra West');
   const [whatsapp, setWhatsapp] = useState('');
-  const [deliveryFee, setDeliveryFee] = useState(200);
+  const [deliveryFee, setDeliveryFee] = useState('200');
   const [pickupHours, setPickupHours] = useState('11:00 AM – 7:30 PM');
   const [upiId, setUpiId] = useState('');
   const [avatar, setAvatar] = useState(IMAGES.sageAnarkali);
@@ -68,16 +74,19 @@ export const AuthPages: React.FC<{
   const [addFirstOutfit, setAddFirstOutfit] = useState(true);
   const [outfitTitle, setOutfitTitle] = useState('');
   const [outfitCategory, setOutfitCategory] = useState<DressCategory>('Lehenga');
+  const [customCategory, setCustomCategory] = useState('');
   const [outfitOccasion, setOutfitOccasion] = useState('Sangeet & Wedding');
   const [outfitBrand, setOutfitBrand] = useState('');
   const [outfitColor, setOutfitColor] = useState('Emerald Green');
   const [outfitSizes, setOutfitSizes] = useState<string[]>(['S', 'M']);
-  const [weekendPrice, setWeekendPrice] = useState(3500);
-  const [perDayPrice, setPerDayPrice] = useState(1400);
-  const [deposit, setDeposit] = useState(4000);
-  const [retailValue, setRetailValue] = useState(45000);
+  const [weekendPrice, setWeekendPrice] = useState('3500');
+  const [perDayPrice, setPerDayPrice] = useState('1400');
+  const [deposit, setDeposit] = useState('4000');
+  const [retailValue, setRetailValue] = useState('45000');
   const [outfitDesc, setOutfitDesc] = useState('');
   const [viewImages, setViewImages] = useState<Array<string>>(['', '', '', '']);
+
+  const cleanNumericInput = (raw: string) => raw.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
 
   const triggerPop = () => setPopTrigger((c) => c + 1);
 
@@ -142,7 +151,7 @@ export const AuthPages: React.FC<{
       return;
     }
 
-    // Move to Step 2: Instagram Profile Setup
+    // Move to Step 2: Profile Setup
     if (!handle.trim()) {
       setHandle(`@${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.')}`);
     }
@@ -176,11 +185,21 @@ export const AuthPages: React.FC<{
         'Personal wardrobe on Rental Hub. Direct Call & WhatsApp for fit notes and booking requests.',
       avatar,
       coverImage,
-      deliveryFee: Number(deliveryFee),
+      deliveryFee: Number(deliveryFee || 0),
       pickupHours,
       upiId,
       autoApprove: true,
     });
+
+    const resolvedCategory: DressCategory =
+      outfitCategory === CUSTOM_CATEGORY_VALUE
+        ? customCategory.trim() || 'Men Collection'
+        : outfitCategory;
+
+    if (addFirstOutfit && outfitCategory === CUSTOM_CATEGORY_VALUE && !customCategory.trim()) {
+      setError('Please enter a name for your new category.');
+      return;
+    }
 
     if (addFirstOutfit && outfitTitle.trim()) {
       const uploadedViews = viewImages.filter(Boolean);
@@ -189,17 +208,17 @@ export const AuthPages: React.FC<{
         sellerId: sellerProfile.id,
         sellerType,
         title: outfitTitle.trim(),
-        category: outfitCategory,
+        category: resolvedCategory,
         occasion: outfitOccasion,
         brand: outfitBrand.trim() || name.trim(),
         condition: 'Pristine',
         description:
           outfitDesc.trim() ||
           'Steam-finished and ready to rent. Call or WhatsApp directly for blouse margin and length details.',
-        rentalPricePerDay: Number(perDayPrice),
-        weekendPrice: Number(weekendPrice),
-        securityDeposit: Number(deposit),
-        retailValue: Number(retailValue),
+        rentalPricePerDay: Number(perDayPrice || 0),
+        weekendPrice: Number(weekendPrice || 0),
+        securityDeposit: Number(deposit || 0),
+        retailValue: Number(retailValue || 0),
         color: outfitColor,
         sizes: outfitSizes,
         variants:
@@ -212,8 +231,8 @@ export const AuthPages: React.FC<{
               }))
             : undefined,
         packages: [
-          { id: 'pkg-3', label: '3-Day Weekend', days: 3, price: Number(weekendPrice) },
-          { id: 'pkg-5', label: '5-Day Extended', days: 5, price: Math.round(Number(weekendPrice) * 1.48) },
+          { id: 'pkg-3', label: '3-Day Weekend', days: 3, price: Number(weekendPrice || 0) },
+          { id: 'pkg-5', label: '5-Day Extended', days: 5, price: Math.round(Number(weekendPrice || 0) * 1.48) },
         ],
         flexibleDates: true,
         images: finalImages,
@@ -228,7 +247,7 @@ export const AuthPages: React.FC<{
 
       addSellerPost(sellerProfile.id, {
         image: finalImages[0],
-        caption: `${outfitTitle.trim()} — available in size ${outfitSizes.join(', ')} at ₹${weekendPrice.toLocaleString('en-IN')} / 3 days.`,
+        caption: `${outfitTitle.trim()} — available in size ${outfitSizes.join(', ')} at ₹${Number(weekendPrice || 0).toLocaleString('en-IN')} / 3 days.`,
         linkedDressId: saved.id,
         tag: outfitCategory,
       });
@@ -339,7 +358,7 @@ export const AuthPages: React.FC<{
               </p>
               {outfitTitle && (
                 <p className="text-[11px] font-mono text-[#1B4332] dark:text-[#74C69D]">
-                  First outfit: ₹{weekendPrice.toLocaleString('en-IN')} · Sizes {outfitSizes.join(', ')}
+                  First outfit: ₹{Number(weekendPrice || 0).toLocaleString('en-IN')} · Sizes {outfitSizes.join(', ')}
                 </p>
               )}
             </div>
@@ -499,7 +518,7 @@ export const AuthPages: React.FC<{
             </>
           )}
 
-          {/* REGISTER (CUSTOMER OR FULL SELLER INSTAGRAM + OUTFIT ONBOARDING) */}
+          {/* REGISTER (CUSTOMER OR FULL SELLER PROFILE + OUTFIT ONBOARDING) */}
           {mode === 'register' && (
             <>
               {/* Step Indicator when Seller is chosen */}
@@ -507,7 +526,7 @@ export const AuthPages: React.FC<{
                 <div className="flex items-center gap-2 text-[11px] font-semibold mb-4">
                   {[
                     [1, '1. Account'],
-                    [2, '2. Instagram Profile'],
+                    [2, '2. Profile'],
                     [3, '3. First Outfit'],
                   ].map(([n, label]) => (
                     <span
@@ -569,7 +588,7 @@ export const AuthPages: React.FC<{
                         Become a seller
                       </p>
                       <p className="text-[11px] text-[#5C574F] dark:text-[#A8A29A]">
-                        Instagram profile + outfits
+                        Profile + outfits
                       </p>
                     </button>
                   </div>
@@ -644,7 +663,7 @@ export const AuthPages: React.FC<{
                       type="submit"
                       className="w-full py-3 rounded-lg bg-[#1B4332] hover:bg-[#2D6A4F] dark:bg-[#40916C] dark:hover:bg-[#52B788] text-white text-sm font-medium transition-colors cursor-pointer"
                     >
-                      {accountRole === 'seller' ? 'Next: Set Up Instagram Profile →' : 'Create Account'}
+                      {accountRole === 'seller' ? 'Next: Set Up Profile →' : 'Create Account'}
                     </button>
                   </form>
 
@@ -660,12 +679,12 @@ export const AuthPages: React.FC<{
                 </>
               )}
 
-              {/* STEP 2: INSTAGRAM PROFILE SETUP */}
+              {/* STEP 2: PROFILE SETUP */}
               {regStep === 2 && (
                 <div className="space-y-4">
                   <div>
                     <h2 className="font-serif text-2xl font-semibold text-[#1C1B19] dark:text-[#F4F3EF]">
-                      Set up your Instagram-style profile
+                      Set up your profile
                     </h2>
                     <p className="text-xs text-[#5C574F] dark:text-[#A8A29A] mt-0.5">
                       This public profile will appear under <strong>Sellers</strong> and link directly to your outfits with Call &amp; WhatsApp buttons.
@@ -735,7 +754,7 @@ export const AuthPages: React.FC<{
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium mb-1">Instagram-style @handle</label>
+                      <label className="block text-[11px] font-medium mb-1">Profile @handle</label>
                       <input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@kavya.closet" className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
                     </div>
                     <div>
@@ -756,18 +775,40 @@ export const AuthPages: React.FC<{
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <select value={city} onChange={(e) => setCity(e.target.value)} className="px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]">
-                      {INDIAN_CITIES.map((c) => (
-                        <option key={c.name} value={c.name}>{c.name}</option>
-                      ))}
-                    </select>
-                    <input value={locality} onChange={(e) => setLocality(e.target.value)} placeholder="Area / Locality" className="px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
-                    <input type="number" min={0} value={deliveryFee} onChange={(e) => setDeliveryFee(Number(e.target.value))} placeholder="Delivery fee (₹)" className="px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C] font-mono" />
+                    <div>
+                      <label className="block text-[11px] font-medium mb-1">City</label>
+                      <select value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]">
+                        {INDIAN_CITIES.map((c) => (
+                          <option key={c.name} value={c.name}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium mb-1">Area / Locality</label>
+                      <input value={locality} onChange={(e) => setLocality(e.target.value)} placeholder="e.g. Bandra West" className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium mb-1">Delivery Fee (₹)</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={deliveryFee}
+                        onChange={(e) => setDeliveryFee(cleanNumericInput(e.target.value))}
+                        placeholder="e.g. 200 (0 for free)"
+                        className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C] font-mono"
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input value={pickupHours} onChange={(e) => setPickupHours(e.target.value)} placeholder="Pickup hours" className="px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
-                    <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="UPI ID for payouts (optional)" className="px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
+                    <div>
+                      <label className="block text-[11px] font-medium mb-1">Pickup Hours</label>
+                      <input value={pickupHours} onChange={(e) => setPickupHours(e.target.value)} placeholder="11:00 AM – 7:30 PM" className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium mb-1">UPI ID for Payouts (optional)</label>
+                      <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="name@okicici" className="w-full px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
+                    </div>
                   </div>
 
                   <button
@@ -805,30 +846,104 @@ export const AuthPages: React.FC<{
                   {addFirstOutfit && (
                     <div className="space-y-3.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input required value={outfitTitle} onChange={(e) => setOutfitTitle(e.target.value)} placeholder="Outfit name (e.g. Emerald Mirrorwork Lehenga)" className="px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
-                        <select value={outfitCategory} onChange={(e) => setOutfitCategory(e.target.value as DressCategory)} className="px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]">
-                          {(['Lehenga', 'Saree', 'Gown', 'Anarkali', 'Sherwani', 'Indo-Western', 'Cocktail'] as const).map((c) => (
-                            <option key={c}>{c}</option>
-                          ))}
+                        <input required value={outfitTitle} onChange={(e) => setOutfitTitle(e.target.value)} placeholder="Outfit name (e.g. Black Embroidered Kurta)" className="px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
+                        <select
+                          value={outfitCategory}
+                          onChange={(e) => {
+                            const next = e.target.value;
+                            setOutfitCategory(next as DressCategory);
+                            if (next !== CUSTOM_CATEGORY_VALUE) setCustomCategory('');
+                          }}
+                          className="px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]"
+                        >
+                          <optgroup label="Women's Collection">
+                            {WOMEN_OUTFIT_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>{c}</option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Men's Collection">
+                            {MEN_OUTFIT_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>{c}</option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Custom">
+                            <option value={CUSTOM_CATEGORY_VALUE}>+ Add new category...</option>
+                          </optgroup>
                         </select>
                       </div>
+
+                      {outfitCategory === CUSTOM_CATEGORY_VALUE && (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            required
+                            autoFocus
+                            value={customCategory}
+                            onChange={(e) => setCustomCategory(e.target.value)}
+                            placeholder="Enter new category (e.g. Pathani Suit, Tuxedo, Dhoti Set)"
+                            className="flex-1 px-3 py-2 text-sm rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#1B4332] dark:border-[#52B788]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOutfitCategory('Men Collection');
+                              setCustomCategory('');
+                            }}
+                            className="px-3 py-2 text-xs font-medium text-[#5C574F] dark:text-[#A8A29A] hover:text-[#1C1B19] dark:hover:text-[#F4F3EF] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div>
                           <label className="block text-[10px] uppercase tracking-wider text-[#5C574F] mb-1">3-Day ₹</label>
-                          <input type="number" required value={weekendPrice} onChange={(e) => setWeekendPrice(Number(e.target.value))} className="w-full px-2.5 py-2 text-sm font-mono rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            value={weekendPrice}
+                            onChange={(e) => setWeekendPrice(cleanNumericInput(e.target.value))}
+                            placeholder="3500"
+                            className="w-full px-2.5 py-2 text-sm font-mono rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]"
+                          />
                         </div>
                         <div>
                           <label className="block text-[10px] uppercase tracking-wider text-[#5C574F] mb-1">Per Day ₹</label>
-                          <input type="number" required value={perDayPrice} onChange={(e) => setPerDayPrice(Number(e.target.value))} className="w-full px-2.5 py-2 text-sm font-mono rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            value={perDayPrice}
+                            onChange={(e) => setPerDayPrice(cleanNumericInput(e.target.value))}
+                            placeholder="1400"
+                            className="w-full px-2.5 py-2 text-sm font-mono rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]"
+                          />
                         </div>
                         <div>
                           <label className="block text-[10px] uppercase tracking-wider text-[#5C574F] mb-1">Deposit ₹</label>
-                          <input type="number" required value={deposit} onChange={(e) => setDeposit(Number(e.target.value))} className="w-full px-2.5 py-2 text-sm font-mono rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            value={deposit}
+                            onChange={(e) => setDeposit(cleanNumericInput(e.target.value))}
+                            placeholder="4000"
+                            className="w-full px-2.5 py-2 text-sm font-mono rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]"
+                          />
                         </div>
                         <div>
                           <label className="block text-[10px] uppercase tracking-wider text-[#5C574F] mb-1">Retail ₹</label>
-                          <input type="number" required value={retailValue} onChange={(e) => setRetailValue(Number(e.target.value))} className="w-full px-2.5 py-2 text-sm font-mono rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]" />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            value={retailValue}
+                            onChange={(e) => setRetailValue(cleanNumericInput(e.target.value))}
+                            placeholder="45000"
+                            className="w-full px-2.5 py-2 text-sm font-mono rounded-lg bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]"
+                          />
                         </div>
                       </div>
 
@@ -931,7 +1046,7 @@ export const AuthPages: React.FC<{
                     type="submit"
                     className="w-full py-3 rounded-lg bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm font-semibold cursor-pointer"
                   >
-                    Launch My Instagram Profile &amp; Publish →
+                    Launch My Profile &amp; Publish →
                   </button>
                 </form>
               )}

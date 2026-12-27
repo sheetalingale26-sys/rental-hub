@@ -144,23 +144,81 @@ function loadStore(): PersistedStore {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedStore>;
       if (parsed.sellers?.length && parsed.dresses?.length) {
-        let hydratedUser = parsed.user ?? null;
-        if (hydratedUser) {
-          const ind = parsed.sellers.find((s) => s.id === hydratedUser?.individualSellerId);
-          const shp = parsed.sellers.find((s) => s.id === hydratedUser?.shopSellerId);
-          hydratedUser = {
-            ...hydratedUser,
-            individualSellerId:
-              ind && ind.ownerUserId === hydratedUser.id ? ind.id : undefined,
-            shopSellerId:
-              shp && shp.ownerUserId === hydratedUser.id ? shp.id : undefined,
-          };
-        }
         let sellers = parsed.sellers;
         let dresses = parsed.dresses;
         let bookings = parsed.bookings ?? SEED_BOOKINGS;
         let payouts = parsed.payouts ?? SEED_PAYOUTS;
         let conversations = parsed.conversations ?? SEED_CONVERSATIONS;
+
+        let hydratedUser = parsed.user ?? null;
+        if (hydratedUser) {
+          const emailLower = hydratedUser.email.trim().toLowerCase();
+          const isSeedPriya = emailLower === 'priya@example.in';
+          const ind = sellers.find((s) => s.id === hydratedUser?.individualSellerId);
+          const shp = sellers.find((s) => s.id === hydratedUser?.shopSellerId);
+
+          if (!isSeedPriya && hydratedUser.id === 'usr-priya') {
+            const slug =
+              emailLower.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'user';
+            const migratedId = `usr-${slug}`;
+            const ownInd =
+              ind && (ind.ownerUserId === hydratedUser.id || ind.ownerUserId === migratedId)
+                ? ind
+                : undefined;
+            const ownShp =
+              shp && (shp.ownerUserId === hydratedUser.id || shp.ownerUserId === migratedId)
+                ? shp
+                : undefined;
+
+            // Keep any seller profiles that belong specifically to this user account
+            if (ownInd || ownShp) {
+              sellers = sellers.map((s) =>
+                (ownInd && s.id === ownInd.id) || (ownShp && s.id === ownShp.id)
+                  ? { ...s, ownerUserId: migratedId }
+                  : s
+              );
+            }
+
+            const priyaFavIds = new Set(['dr-emerald-lehenga', 'dr-burgundy-gown']);
+            const priyaAddrIds = new Set(['addr-1', 'addr-2']);
+            const priyaNotifIds = new Set(['nt-1', 'nt-2']);
+            const cleanedNotifs = (hydratedUser.notifications || []).filter(
+              (n) => !priyaNotifIds.has(n.id)
+            );
+
+            hydratedUser = {
+              ...hydratedUser,
+              id: migratedId,
+              favorites: (hydratedUser.favorites || []).filter((id) => !priyaFavIds.has(id)),
+              followingSellerIds: (hydratedUser.followingSellerIds || []).filter(
+                (id) => id !== 'sel-ananya'
+              ),
+              addresses: (hydratedUser.addresses || []).filter((a) => !priyaAddrIds.has(a.id)),
+              notifications:
+                cleanedNotifs.length > 0
+                  ? cleanedNotifs
+                  : [
+                      {
+                        id: `nt-welcome-${slug}`,
+                        title: 'Welcome to Rental Hub',
+                        body: 'Explore verified outfits across India to save favourites and book your first rental.',
+                        date: 'Just now',
+                        read: false,
+                      },
+                    ],
+              individualSellerId: ownInd?.id,
+              shopSellerId: ownShp?.id,
+            };
+          } else {
+            hydratedUser = {
+              ...hydratedUser,
+              individualSellerId:
+                ind && ind.ownerUserId === hydratedUser.id ? ind.id : undefined,
+              shopSellerId:
+                shp && shp.ownerUserId === hydratedUser.id ? shp.id : undefined,
+            };
+          }
+        }
 
         // One-time idempotent hydration for Sheetal's showcase outfits, high earnings, requests & messages
         const hasSheetalDresses = dresses.some((d) => d.id.startsWith('dr-sheetal-'));
@@ -592,23 +650,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setStore((prev) => {
       const existing = prev.user;
-      const nextUser: UserAccount =
-        existing && existing.email.toLowerCase() === trimmed
-          ? existing
-          : {
-              ...SEED_BUYER,
-              email: trimmed,
-              name:
-                trimmed === 'priya@example.in'
-                  ? SEED_BUYER.name
-                  : trimmed
-                      .split('@')[0]
-                      .replace(/[._-]+/g, ' ')
-                      .replace(/\b\w/g, (ch) => ch.toUpperCase()),
-              individualSellerId: undefined,
-              shopSellerId: undefined,
-            };
-      return { ...prev, user: nextUser };
+      if (existing && existing.email.toLowerCase() === trimmed) {
+        return { ...prev, user: existing };
+      }
+
+      if (trimmed === 'priya@example.in') {
+        return { ...prev, user: { ...SEED_BUYER } };
+      }
+
+      const slug = trimmed.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'user';
+      const userId = `usr-${slug}`;
+      const derivedName = trimmed
+        .split('@')[0]
+        .replace(/[._-]+/g, ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+      const ownInd = prev.sellers.find((s) => s.ownerUserId === userId && s.type === 'individual');
+      const ownShp = prev.sellers.find((s) => s.ownerUserId === userId && s.type === 'shop');
+
+      const freshUser: UserAccount = {
+        id: userId,
+        name: derivedName,
+        email: trimmed,
+        phone: '',
+        avatar: IMAGES.ivorySaree,
+        city: prev.location.city,
+        favorites: [],
+        followingSellerIds: [],
+        addresses: [],
+        notifications: [
+          {
+            id: generateId('NT'),
+            title: 'Welcome to Rental Hub',
+            body: 'Explore verified outfits across India to save favourites and book your first rental.',
+            date: 'Just now',
+            read: false,
+          },
+        ],
+        individualSellerId: ownInd?.id,
+        shopSellerId: ownShp?.id,
+      };
+      return { ...prev, user: freshUser };
     });
     pushToast('Signed in to your Rental Hub account', 'success');
     return { ok: true };
@@ -1345,13 +1426,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const adminReviewVerification = useCallback(
     (sellerId: string, status: VerificationStatus, note: string) => {
-      setStore((prev) => ({
-        ...prev,
-        sellers: prev.sellers.map((s) =>
-          s.id === sellerId ? { ...s, verificationStatus: status, verificationNote: note } : s
-        ),
-      }));
-      pushToast(`Seller verification marked ${status}`, 'success');
+      const cleanNote = note.trim();
+      setStore((prev) => {
+        const target = prev.sellers.find((s) => s.id === sellerId);
+        const nextSellers = prev.sellers.map((s) =>
+          s.id === sellerId
+            ? {
+                ...s,
+                verificationStatus: status,
+                verificationNote: cleanNote,
+                rejectedAt: status === 'rejected' ? todayIso() : undefined,
+              }
+            : s
+        );
+
+        let nextUser = prev.user;
+        if (
+          target &&
+          prev.user &&
+          (target.ownerUserId === prev.user.id ||
+            prev.user.individualSellerId === target.id ||
+            prev.user.shopSellerId === target.id)
+        ) {
+          const notifTitle =
+            status === 'rejected'
+              ? `Seller profile rejected · ${target.displayName}`
+              : status === 'resubmit'
+              ? `Verification resubmission requested · ${target.displayName}`
+              : `Seller profile approved · ${target.displayName}`;
+          const notifBody =
+            status === 'rejected'
+              ? `Your seller profile was rejected by Admin.${cleanNote ? ` Reason: ${cleanNote}` : ''} Open Seller Studio to review and resubmit documents.`
+              : status === 'resubmit'
+              ? `Admin requested updated documents.${cleanNote ? ` Note: ${cleanNote}` : ''}`
+              : `Your seller profile is now verified.${cleanNote ? ` Note: ${cleanNote}` : ''}`;
+
+          nextUser = {
+            ...prev.user,
+            notifications: [
+              {
+                id: generateId('NT'),
+                title: notifTitle,
+                body: notifBody,
+                date: 'Just now',
+                read: false,
+                link: 'seller-studio',
+              },
+              ...prev.user.notifications,
+            ],
+          };
+        }
+
+        return {
+          ...prev,
+          sellers: nextSellers,
+          user: nextUser,
+        };
+      });
+      if (status === 'rejected') {
+        pushToast('Moved to Rejected Profiles & seller notified', 'info');
+      } else {
+        pushToast(`Seller verification marked ${status} & seller notified`, 'success');
+      }
     },
     [pushToast]
   );
@@ -1419,7 +1555,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!trimmed) return;
       const sellerObj = store.sellers.find((s) => s.id === input.sellerId);
       const dressObj = input.dressId ? store.dresses.find((d) => d.id === input.dressId) : undefined;
-      const buyerId = store.user?.id || 'usr-priya';
+      const buyerId = store.user?.id || 'usr-guest';
       const buyerName = store.user?.name || 'Guest Renter';
       const timeLabel = new Date().toLocaleTimeString('en-IN', {
         hour: '2-digit',
@@ -1443,7 +1579,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const existingIdx = prev.conversations.findIndex((c) =>
           input.conversationId
             ? c.id === input.conversationId
-            : c.sellerId === input.sellerId && (c.buyerId === buyerId || c.buyerId === 'usr-priya')
+            : c.sellerId === input.sellerId && c.buyerId === buyerId
         );
 
         let nextConvs: ConversationThread[];

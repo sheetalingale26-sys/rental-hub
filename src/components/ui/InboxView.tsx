@@ -19,7 +19,7 @@ export const InboxView: React.FC<{
   const threads = conversations.filter((c) =>
     role === 'seller'
       ? sellerId && c.sellerId === sellerId
-      : c.buyerId === (user?.id || 'usr-priya') || c.buyerId === 'usr-priya'
+      : Boolean(user && c.buyerId === user.id)
   );
 
   const [selectedId, setSelectedId] = useState<string>(threads[0]?.id || '');

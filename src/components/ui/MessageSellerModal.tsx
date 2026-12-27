@@ -34,12 +34,11 @@ export const MessageSellerModal: React.FC = () => {
     : undefined;
 
   const activeThread = useMemo(() => {
-    if (!seller) return undefined;
-    const buyerId = user?.id || 'usr-priya';
+    if (!seller || !user) return undefined;
     return conversations.find(
-      (c) => c.sellerId === seller.id && (c.buyerId === buyerId || c.buyerId === 'usr-priya')
+      (c) => c.sellerId === seller.id && c.buyerId === user.id
     );
-  }, [conversations, seller, user?.id]);
+  }, [conversations, seller, user]);
 
   useEffect(() => {
     if (activeThread && activeThread.unreadByBuyer > 0) {

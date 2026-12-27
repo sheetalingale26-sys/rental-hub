@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Ruler, Scissors } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { MEN_OUTFIT_CATEGORIES } from '../../data/seedData';
 import { DressCategory, FitProfile } from '../../types/rental';
 import { Modal } from '../ui/Primitives';
 
@@ -50,7 +51,7 @@ export const SizingGuideModal: React.FC<{
   onApplySize: (size: string) => void;
 }> = ({ open, onClose, category, dressTitle, availableSizes, onApplySize }) => {
   const { fitProfile, saveFitProfile } = useApp();
-  const isMenswear = category === 'Sherwani';
+  const isMenswear = MEN_OUTFIT_CATEGORIES.includes(category);
   const isSaree = category === 'Saree';
 
   const [draft, setDraft] = useState<FitProfile>(fitProfile);

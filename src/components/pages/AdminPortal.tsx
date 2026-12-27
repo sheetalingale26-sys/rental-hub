@@ -20,14 +20,15 @@ import {
   ShieldCheck,
   Store,
   TrendingUp,
+  UserX,
   Wallet,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { formatINR, verificationMeta } from '../../utils/format';
+import { formatINR, formatShortDate, verificationMeta } from '../../utils/format';
 import { WorkspaceNavItem, WorkspaceShell } from '../layout/WorkspaceSidebar';
-import { ConfirmDialog, SafeImage } from '../ui/Primitives';
+import { ConfirmDialog, EmptyState, SafeImage } from '../ui/Primitives';
 
-type AdminTab = 'overview' | 'fees' | 'verifications' | 'payouts' | 'listings' | 'reports';
+type AdminTab = 'overview' | 'fees' | 'verifications' | 'rejected' | 'payouts' | 'listings' | 'reports';
 
 export const AdminLoginPage: React.FC = () => {
   const { loginAdmin, navigate } = useApp();
@@ -198,7 +199,13 @@ export const AdminDashboard: React.FC = () => {
     return <AdminLoginPage />;
   }
 
-  const pendingSellers = sellers.filter(
+  const activeVerifications = sellers.filter(
+    (s) => s.verificationStatus !== 'rejected'
+  );
+  const rejectedSellers = sellers.filter(
+    (s) => s.verificationStatus === 'rejected'
+  );
+  const pendingSellers = activeVerifications.filter(
     (s) => s.verificationStatus === 'pending' || s.verificationStatus === 'resubmit'
   );
   const pendingPayouts = payouts.filter((p) => p.status === 'pending');
@@ -208,6 +215,7 @@ export const AdminDashboard: React.FC = () => {
     { key: 'overview', label: 'Overview & Fees', icon: TrendingUp },
     { key: 'fees', label: '10% Fee Ledger', icon: Percent, badge: bookings.length },
     { key: 'verifications', label: 'Verifications', icon: ShieldCheck, badge: pendingSellers.length },
+    { key: 'rejected', label: 'Rejected Profiles', icon: UserX, badge: rejectedSellers.length || undefined },
     { key: 'payouts', label: 'Payouts', icon: Wallet, badge: pendingPayouts.length },
     { key: 'listings', label: 'Listings', icon: Store, badge: dresses.length },
     { key: 'reports', label: 'Reports', icon: AlertTriangle, badge: openReports.length },
@@ -216,7 +224,7 @@ export const AdminDashboard: React.FC = () => {
   const headerMeta: Record<AdminTab, { title: string; subtitle: string }> = {
     overview: {
       title: 'Platform Revenue & Fees',
-      subtitle: 'Live 10% commission tracking across all 5 sellers and marketplace sales.',
+      subtitle: 'Live 10% commission tracking across all sellers and marketplace sales.',
     },
     fees: {
       title: '10% Fee Ledger',
@@ -224,7 +232,11 @@ export const AdminDashboard: React.FC = () => {
     },
     verifications: {
       title: 'Seller Verifications',
-      subtitle: 'Review KYC documents and approve or request resubmissions.',
+      subtitle: 'Review KYC documents and approve, request resubmissions, or reject.',
+    },
+    rejected: {
+      title: 'Rejected Profiles',
+      subtitle: 'Declined seller profiles removed from the active verification queue. Sellers are notified with your reason.',
     },
     payouts: {
       title: 'Payout Queue',
@@ -468,62 +480,172 @@ export const AdminDashboard: React.FC = () => {
       {/* VERIFICATIONS */}
       {tab === 'verifications' && (
         <div className="space-y-4">
-          {sellers.map((s) => (
-            <div
-              key={s.id}
-              className="p-5 bg-white dark:bg-[#121714] border border-[#E5E1D8] dark:border-[#242D28] space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <SafeImage src={s.avatar} alt={s.displayName} className="w-11 h-11 rounded-full object-cover" />
-                  <div>
-                    <p className="font-semibold text-sm">{s.displayName} ({s.type})</p>
-                    <p className="text-xs text-[#6B655D]">
-                      {s.locality}, {s.city} · Doc: {s.submittedDocName || 'Not submitted'}
-                    </p>
-                  </div>
-                </div>
-                <span className={`text-xs font-semibold ${verificationMeta(s.verificationStatus).tone}`}>
-                  {verificationMeta(s.verificationStatus).label}
-                </span>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  value={reviewNotes[s.id] || ''}
-                  onChange={(e) => setReviewNotes({ ...reviewNotes, [s.id]: e.target.value })}
-                  placeholder="Review note (optional)"
-                  className="flex-1 px-3 py-2 text-xs bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]"
-                />
-                <button
-                  onClick={() => adminReviewVerification(s.id, 'approved', reviewNotes[s.id] || 'Documents verified.')}
-                  className="px-3.5 py-2 bg-[#1B4332] text-white text-xs font-medium cursor-pointer"
-                >
-                  Approve
-                </button>
-                <button
-                  onClick={() => adminReviewVerification(s.id, 'resubmit', reviewNotes[s.id] || 'Please re-upload clearer ID.')}
-                  className="px-3.5 py-2 border border-amber-400 text-amber-700 dark:text-amber-300 text-xs font-medium cursor-pointer"
-                >
-                  Resubmit
-                </button>
-                <button
-                  onClick={() =>
-                    setConfirmState({
-                      title: 'Reject verification?',
-                      description: `Are you sure you want to reject ${s.displayName}’s verification submission?`,
-                      confirmLabel: 'Yes, Reject',
-                      cancelLabel: 'Go Back',
-                      onConfirm: () =>
-                        adminReviewVerification(s.id, 'rejected', reviewNotes[s.id] || 'Verification declined.'),
-                    })
-                  }
-                  className="px-3.5 py-2 border border-rose-300 text-rose-700 dark:text-rose-400 text-xs font-medium cursor-pointer"
-                >
-                  Reject
-                </button>
-              </div>
+          {rejectedSellers.length > 0 && (
+            <div className="px-4 py-3 bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-900/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-rose-800 dark:text-rose-300">
+                <strong>{rejectedSellers.length}</strong> rejected{' '}
+                {rejectedSellers.length === 1 ? 'profile has' : 'profiles have'} been moved out of this list.
+              </span>
+              <button
+                type="button"
+                onClick={() => setTab('rejected')}
+                className="font-semibold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
+              >
+                View Rejected Profiles →
+              </button>
             </div>
-          ))}
+          )}
+
+          {activeVerifications.length === 0 ? (
+            <EmptyState
+              title="No active seller profiles in queue"
+              description="All seller verification profiles have been moved to Rejected Profiles."
+              actionLabel={rejectedSellers.length > 0 ? 'Open Rejected Profiles' : undefined}
+              onAction={rejectedSellers.length > 0 ? () => setTab('rejected') : undefined}
+            />
+          ) : (
+            activeVerifications.map((s) => (
+              <div
+                key={s.id}
+                className="p-5 bg-white dark:bg-[#121714] border border-[#E5E1D8] dark:border-[#242D28] space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <SafeImage src={s.avatar} alt={s.displayName} className="w-11 h-11 rounded-full object-cover" />
+                    <div>
+                      <p className="font-semibold text-sm">{s.displayName} ({s.type})</p>
+                      <p className="text-xs text-[#6B655D]">
+                        {s.locality}, {s.city} · Doc: {s.submittedDocName || 'Not submitted'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className={`text-xs font-semibold ${verificationMeta(s.verificationStatus).tone}`}>
+                    {verificationMeta(s.verificationStatus).label}
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={reviewNotes[s.id] || ''}
+                    onChange={(e) => setReviewNotes({ ...reviewNotes, [s.id]: e.target.value })}
+                    placeholder="Review note / rejection reason (shown to seller)"
+                    className="flex-1 px-3 py-2 text-xs bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]"
+                  />
+                  <button
+                    onClick={() => {
+                      adminReviewVerification(s.id, 'approved', reviewNotes[s.id] || 'Documents verified.');
+                      setReviewNotes((prev) => ({ ...prev, [s.id]: '' }));
+                    }}
+                    className="px-3.5 py-2 bg-[#1B4332] text-white text-xs font-medium cursor-pointer"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => {
+                      adminReviewVerification(s.id, 'resubmit', reviewNotes[s.id] || 'Please re-upload clearer ID.');
+                      setReviewNotes((prev) => ({ ...prev, [s.id]: '' }));
+                    }}
+                    className="px-3.5 py-2 border border-amber-400 text-amber-700 dark:text-amber-300 text-xs font-medium cursor-pointer"
+                  >
+                    Resubmit
+                  </button>
+                  <button
+                    onClick={() =>
+                      setConfirmState({
+                        title: 'Reject verification?',
+                        description: `Are you sure you want to reject ${s.displayName}’s profile? It will be removed from this list, moved to Rejected Profiles, and the seller will be notified.`,
+                        confirmLabel: 'Yes, Reject & Notify',
+                        cancelLabel: 'Go Back',
+                        onConfirm: () => {
+                          adminReviewVerification(
+                            s.id,
+                            'rejected',
+                            reviewNotes[s.id] || 'Verification declined. Please update your details and resubmit.'
+                          );
+                          setReviewNotes((prev) => ({ ...prev, [s.id]: '' }));
+                        },
+                      })
+                    }
+                    className="px-3.5 py-2 border border-rose-300 text-rose-700 dark:text-rose-400 text-xs font-medium cursor-pointer"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* REJECTED PROFILES */}
+      {tab === 'rejected' && (
+        <div className="space-y-4">
+          {rejectedSellers.length === 0 ? (
+            <EmptyState
+              title="No rejected profiles"
+              description="When you reject a seller verification, the profile is removed from Verifications, stored here, and the seller receives a notification."
+              actionLabel="Back to Verifications"
+              onAction={() => setTab('verifications')}
+            />
+          ) : (
+            rejectedSellers.map((s) => (
+              <div
+                key={s.id}
+                className="p-5 bg-white dark:bg-[#121714] border border-rose-200 dark:border-rose-900/60 space-y-3"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <SafeImage src={s.avatar} alt={s.displayName} className="w-11 h-11 rounded-full object-cover" />
+                    <div>
+                      <p className="font-semibold text-sm">{s.displayName} ({s.type})</p>
+                      <p className="text-xs text-[#6B655D]">
+                        {s.locality}, {s.city} · Doc: {s.submittedDocName || 'Not submitted'}
+                      </p>
+                      {s.rejectedAt && (
+                        <p className="text-[11px] text-[#8E9691] mt-0.5">
+                          Rejected on {formatShortDate(s.rejectedAt)} · Seller notified
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <span className="inline-flex px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
+                    Rejected
+                  </span>
+                </div>
+
+                <div className="px-3.5 py-2.5 bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/40 text-xs text-rose-900 dark:text-rose-200">
+                  <strong>Reason sent to seller:</strong>{' '}
+                  {s.verificationNote || 'Verification declined. Please update your details and resubmit.'}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={reviewNotes[s.id] || ''}
+                    onChange={(e) => setReviewNotes({ ...reviewNotes, [s.id]: e.target.value })}
+                    placeholder="Optional note before restoring or asking to resubmit"
+                    className="flex-1 px-3 py-2 text-xs bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]"
+                  />
+                  <button
+                    onClick={() => {
+                      adminReviewVerification(s.id, 'resubmit', reviewNotes[s.id] || 'Please re-upload clearer ID documents.');
+                      setReviewNotes((prev) => ({ ...prev, [s.id]: '' }));
+                    }}
+                    className="px-3.5 py-2 border border-amber-400 text-amber-700 dark:text-amber-300 text-xs font-medium cursor-pointer"
+                  >
+                    Ask Resubmit
+                  </button>
+                  <button
+                    onClick={() => {
+                      adminReviewVerification(s.id, 'approved', reviewNotes[s.id] || 'Profile reviewed and restored.');
+                      setReviewNotes((prev) => ({ ...prev, [s.id]: '' }));
+                    }}
+                    className="px-3.5 py-2 bg-[#1B4332] text-white text-xs font-medium cursor-pointer"
+                  >
+                    Restore &amp; Approve
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       )}
 

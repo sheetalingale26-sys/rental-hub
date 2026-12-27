@@ -29,7 +29,17 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { CATEGORY_ANALYTICS, IMAGES, INDIAN_CITIES, MONTHLY_ANALYTICS, SEED_PAYOUTS } from '../../data/seedData';
+import {
+  CATEGORY_ANALYTICS,
+  CUSTOM_CATEGORY_VALUE,
+  IMAGES,
+  INDIAN_CITIES,
+  MEN_OUTFIT_CATEGORIES,
+  MONTHLY_ANALYTICS,
+  PRESET_OUTFIT_CATEGORIES,
+  SEED_PAYOUTS,
+  WOMEN_OUTFIT_CATEGORIES,
+} from '../../data/seedData';
 import { Booking, DressCategory, DressListing, SellerType } from '../../types/rental';
 import {
   bookingStatusMeta,
@@ -86,6 +96,7 @@ export const SellerDashboard: React.FC = () => {
     onConfirm: () => void;
   } | null>(null);
   const [customerInfoBooking, setCustomerInfoBooking] = useState<Booking | null>(null);
+  const [customCategory, setCustomCategory] = useState('');
   const [listingForm, setListingForm] = useState({
     title: '',
     category: 'Lehenga' as DressCategory,
@@ -286,6 +297,7 @@ export const SellerDashboard: React.FC = () => {
 
   const openNewListing = () => {
     setEditingListingId(null);
+    setCustomCategory('');
     setListingForm({
       title: '',
       category: 'Lehenga',
@@ -305,9 +317,11 @@ export const SellerDashboard: React.FC = () => {
 
   const openEditListing = (d: DressListing) => {
     setEditingListingId(d.id);
+    const isPreset = PRESET_OUTFIT_CATEGORIES.includes(d.category);
+    setCustomCategory(isPreset ? '' : d.category);
     setListingForm({
       title: d.title,
-      category: d.category,
+      category: isPreset ? d.category : CUSTOM_CATEGORY_VALUE,
       occasion: d.occasion,
       brand: d.brand,
       color: d.color,
@@ -325,6 +339,14 @@ export const SellerDashboard: React.FC = () => {
   const submitListing = (e: React.FormEvent) => {
     e.preventDefault();
     if (!seller) return;
+    if (listingForm.category === CUSTOM_CATEGORY_VALUE && !customCategory.trim()) {
+      pushToast('Please enter a name for your new category.', 'error');
+      return;
+    }
+    const resolvedCategory: DressCategory =
+      listingForm.category === CUSTOM_CATEGORY_VALUE
+        ? customCategory.trim()
+        : listingForm.category;
     const sizeArr = listingForm.sizes.length ? listingForm.sizes : ['M'];
     const finalImgs = listingForm.viewImages.filter(Boolean);
     const imagesToSave = finalImgs.length ? finalImgs : [IMAGES.heroLehenga];
@@ -333,7 +355,7 @@ export const SellerDashboard: React.FC = () => {
       sellerId: seller.id,
       sellerType: seller.type,
       title: listingForm.title.trim(),
-      category: listingForm.category,
+      category: resolvedCategory,
       occasion: listingForm.occasion,
       brand: listingForm.brand || seller.displayName,
       condition: 'Pristine',
@@ -681,20 +703,46 @@ export const SellerDashboard: React.FC = () => {
         </div>
       ) : (
         <>
-          {/* Compact Verification Notice if not approved */}
-          {seller.verificationStatus !== 'approved' && (
-            <div className="mb-6 px-5 py-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
-              <span>
-                Verification: <strong>{verificationMeta(seller.verificationStatus).label}</strong>. Submit documents to start accepting bookings.
-              </span>
+          {/* Verification Notice / Rejection Notification */}
+          {seller.verificationStatus === 'rejected' ? (
+            <div className="mb-6 px-5 py-4 bg-rose-50 dark:bg-rose-950/35 border border-rose-300 dark:border-rose-800/70 text-xs text-rose-900 dark:text-rose-200 flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-semibold text-sm text-rose-800 dark:text-rose-200">
+                  Notification: Your seller profile was rejected by Admin
+                  {seller.rejectedAt ? ` (${formatShortDate(seller.rejectedAt)})` : ''}
+                </p>
+                <p className="text-rose-700 dark:text-rose-300">
+                  {seller.verificationNote
+                    ? `Reason: ${seller.verificationNote}`
+                    : 'Your verification was declined. Please update your details and resubmit your documents.'}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setVerifyOpen(true)}
-                className="font-semibold underline cursor-pointer"
+                className="px-3.5 py-2 bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold cursor-pointer shrink-0"
               >
-                Submit docs →
+                Resubmit Docs →
               </button>
             </div>
+          ) : (
+            seller.verificationStatus !== 'approved' && (
+              <div className="mb-6 px-5 py-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Verification: <strong>{verificationMeta(seller.verificationStatus).label}</strong>.{' '}
+                  {seller.verificationStatus === 'resubmit' && seller.verificationNote
+                    ? seller.verificationNote
+                    : 'Submit documents to start accepting bookings.'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setVerifyOpen(true)}
+                  className="font-semibold underline cursor-pointer"
+                >
+                  Submit docs →
+                </button>
+              </div>
+            )
           )}
 
           {/* OVERVIEW */}
@@ -1222,13 +1270,55 @@ export const SellerDashboard: React.FC = () => {
             </div>
             <div>
               <label className="block text-[11px] font-medium mb-1">Category</label>
-              <select value={listingForm.category} onChange={(e) => setListingForm({ ...listingForm, category: e.target.value as DressCategory })} className="w-full px-3 py-2 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]">
-                {(['Lehenga', 'Saree', 'Gown', 'Anarkali', 'Sherwani', 'Indo-Western', 'Cocktail'] as const).map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
+              <select
+                value={listingForm.category}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setListingForm({ ...listingForm, category: next as DressCategory });
+                  if (next !== CUSTOM_CATEGORY_VALUE) setCustomCategory('');
+                }}
+                className="w-full px-3 py-2 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#28312C]"
+              >
+                <optgroup label="Women's Collection">
+                  {WOMEN_OUTFIT_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="Men's Collection">
+                  {MEN_OUTFIT_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="Custom">
+                  <option value={CUSTOM_CATEGORY_VALUE}>+ Add new category...</option>
+                </optgroup>
               </select>
             </div>
           </div>
+
+          {listingForm.category === CUSTOM_CATEGORY_VALUE && (
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                required
+                autoFocus
+                placeholder="Enter new category (e.g. Pathani Suit, Tuxedo, Dhoti Set)"
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                className="flex-1 px-3 py-2 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#1B4332] dark:border-[#52B788]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setListingForm({ ...listingForm, category: 'Men Collection' });
+                  setCustomCategory('');
+                }}
+                className="px-3 py-2 text-xs font-medium text-[#6B655D] hover:text-[#1C1B19] dark:hover:text-[#F4F3EF] cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>

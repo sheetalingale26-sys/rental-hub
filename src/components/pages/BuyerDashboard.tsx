@@ -10,14 +10,16 @@ import {
   MessageSquare,
   Printer,
   ShoppingBag,
+  ShieldCheck,
   Store,
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { IMAGES, INDIAN_CITIES } from '../../data/seedData';
-import { Booking, UserAccount } from '../../types/rental';
+import { Booking, SavedAddress, UserAccount } from '../../types/rental';
 import { bookingStatusMeta, formatINR, formatShortDate } from '../../utils/format';
+import { InteractiveMascot } from '../auth/InteractiveMascot';
 import { WorkspaceNavItem, WorkspaceShell } from '../layout/WorkspaceSidebar';
 import { InboxView } from '../ui/InboxView';
 import { BackButton, ConfirmDialog, ContactSellerActions, EmptyState, Modal, SafeImage } from '../ui/Primitives';
@@ -109,14 +111,41 @@ export const BuyerDashboard: React.FC<{
     emergencyContact: user?.emergencyContact || '',
     stylePreferences: user?.stylePreferences || [],
   });
-  const [newAddr, setNewAddr] = useState({
+  const [pinnyPop, setPinnyPop] = useState(0);
+  const [newAddr, setNewAddr] = useState<{
+    label: string;
+    recipient: string;
+    phone: string;
+    alternatePhone: string;
+    email: string;
+    line1: string;
+    landmark: string;
+    locality: string;
+    city: string;
+    state: string;
+    pincode: string;
+    idType: NonNullable<SavedAddress['idType']> | '';
+    idLast4: string;
+    instructions: string;
+    verifiedConsent: boolean;
+  }>({
     label: 'Home',
     recipient: user?.name || '',
     phone: user?.phone || '',
+    alternatePhone: '',
+    email: user?.email || '',
     line1: '',
+    landmark: '',
     locality: '',
     city: user?.city || 'Mumbai',
+    state:
+      INDIAN_CITIES.find((c) => c.name === (user?.city || 'Mumbai'))?.state ||
+      'Maharashtra',
     pincode: '',
+    idType: '',
+    idLast4: '',
+    instructions: '',
+    verifiedConsent: false,
   });
 
   useEffect(() => {
@@ -142,6 +171,17 @@ export const BuyerDashboard: React.FC<{
         emergencyContact: user.emergencyContact || '',
         stylePreferences: user.stylePreferences || [],
       });
+      setNewAddr((prev) => ({
+        ...prev,
+        recipient: prev.recipient || user.name || '',
+        phone: prev.phone || user.phone || '',
+        email: prev.email || user.email || '',
+        city: prev.city || user.city || 'Mumbai',
+        state:
+          prev.state ||
+          INDIAN_CITIES.find((c) => c.name === (user.city || 'Mumbai'))?.state ||
+          'Maharashtra',
+      }));
     }
   }, [user]);
 
@@ -187,9 +227,7 @@ export const BuyerDashboard: React.FC<{
   }
 
   const myBookings = bookings.filter(
-    (b) =>
-      b.status !== 'cancelled' &&
-      (b.buyerId === user.id || b.buyerId === 'usr-priya' || b.buyerId === 'usr-guest')
+    (b) => b.status !== 'cancelled' && b.buyerId === user.id
   );
   const paymentRecords = myBookings.filter((b) =>
     ['paid', 'failed', 'refunded'].includes(b.paymentStatus) ||
@@ -198,7 +236,7 @@ export const BuyerDashboard: React.FC<{
   const favDresses = dresses.filter((d) => user.favorites.includes(d.id));
   const unreadCount = user.notifications.filter((n) => !n.read).length;
   const unreadMessages = conversations
-    .filter((c) => c.buyerId === user.id || c.buyerId === 'usr-priya')
+    .filter((c) => c.buyerId === user.id)
     .reduce((sum, c) => sum + c.unreadByBuyer, 0);
 
   const navItems: WorkspaceNavItem[] = [
@@ -584,57 +622,425 @@ export const BuyerDashboard: React.FC<{
 
       {/* ADDRESSES TAB */}
       {tab === 'addresses' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="space-y-3">
-            {user.addresses.map((a) => (
-              <div
-                key={a.id}
-                className="p-5 bg-white dark:bg-[#121714] border border-[#E5E1D8] dark:border-[#242D28] flex items-start justify-between gap-3"
-              >
-                <div className="text-sm">
-                  <p className="font-semibold">{a.label} · {a.recipient}</p>
-                  <p className="text-[#6B655D] dark:text-[#8E9691] mt-0.5">{a.line1}, {a.locality}</p>
-                  <p className="text-[#6B655D] dark:text-[#8E9691]">{a.city} — {a.pincode} · {a.phone}</p>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          <div className="space-y-4">
+            {user.addresses.length === 0 ? (
+              <div className="p-8 bg-white dark:bg-[#121714] border border-[#E5E1D8] dark:border-[#242D28] flex flex-col items-center text-center">
+                <div className="mb-2">
+                  <InteractiveMascot
+                    mood="happy"
+                    popTrigger={pinnyPop}
+                    compact
+                  />
                 </div>
-                <button
-                  onClick={() =>
-                    setConfirmState({
-                      title: 'Delete this address?',
-                      description: `Are you sure you want to remove "${a.label}" (${a.line1}, ${a.city}) from your saved addresses?`,
-                      confirmLabel: 'Yes, Delete',
-                      cancelLabel: 'Keep Address',
-                      onConfirm: () => removeAddress(a.id),
-                    })
-                  }
-                  className="p-1.5 text-[#6B655D] hover:text-rose-600 cursor-pointer"
-                  aria-label="Remove address"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <h3 className="font-serif text-2xl font-medium text-[#1C1B19] dark:text-[#F4F3EF] mt-1">
+                  Hi {user.name.split(' ')[0]}! Pinny is ready
+                </h3>
+                <p className="text-sm text-[#6B655D] dark:text-[#8E9691] max-w-sm mt-2 leading-relaxed">
+                  No delivery address saved yet. Add your verified doorstep location on the right so sellers can confirm your identity and arrange smooth delivery &amp; pickup.
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setPinnyPop((p) => p + 1)}
+                    className="px-4 py-2 text-xs font-semibold tracking-[0.1em] uppercase border border-[#1B4332] dark:border-[#52B788] text-[#1B4332] dark:text-[#74C69D] hover:bg-[#1B4332] hover:text-white dark:hover:bg-[#40916C] dark:hover:text-white transition-colors cursor-pointer"
+                  >
+                    Say Hi to Pinny
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ page: 'marketplace' })}
+                    className="px-4 py-2 text-xs font-semibold tracking-[0.1em] uppercase text-[#6B655D] dark:text-[#A6ADA8] hover:text-[#1B4332] dark:hover:text-[#74C69D] transition-colors cursor-pointer"
+                  >
+                    Explore Outfits →
+                  </button>
+                </div>
+                <div className="mt-6 pt-5 border-t border-[#E5E1D8] dark:border-[#242D28] w-full flex items-center justify-center gap-2 text-xs text-[#6B655D] dark:text-[#8E9691]">
+                  <ShieldCheck className="w-4 h-4 text-[#1B4332] dark:text-[#52B788] shrink-0" />
+                  <span>Your contact &amp; ID proof stay private until you book</span>
+                </div>
               </div>
-            ))}
+            ) : (
+              user.addresses.map((a) => (
+                <div
+                  key={a.id}
+                  className="p-5 bg-white dark:bg-[#121714] border border-[#E5E1D8] dark:border-[#242D28] flex items-start justify-between gap-3"
+                >
+                  <div className="text-sm space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] bg-[#E6EFE9] dark:bg-[#192A21] text-[#1B4332] dark:text-[#74C69D] border border-[#C5D8CB] dark:border-[#2C4A3A]">
+                        {a.label}
+                      </span>
+                      <p className="font-semibold text-[#1C1B19] dark:text-[#F4F3EF]">
+                        {a.recipient}
+                      </p>
+                      {a.verifiedConsent && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1B4332] dark:text-[#74C69D]">
+                          <ShieldCheck className="w-3.5 h-3.5" /> Verified
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[#4B463F] dark:text-[#C5C9C6]">
+                      {a.line1}
+                      {a.landmark ? `, Near ${a.landmark}` : ''}
+                    </p>
+                    <p className="text-[#6B655D] dark:text-[#8E9691]">
+                      {[a.locality, a.city, a.state].filter(Boolean).join(', ')} — {a.pincode}
+                    </p>
+                    <p className="text-xs text-[#6B655D] dark:text-[#8E9691]">
+                      Phone: {a.phone}
+                      {a.alternatePhone ? ` · Alt: ${a.alternatePhone}` : ''}
+                      {a.email ? ` · ${a.email}` : ''}
+                    </p>
+                    {a.idType && (
+                      <p className="text-xs text-[#1B4332] dark:text-[#74C69D] font-medium">
+                        ID: {a.idType}
+                        {a.idLast4 ? ` (ending ${a.idLast4})` : ''}
+                      </p>
+                    )}
+                    {a.instructions && (
+                      <p className="text-xs text-[#6B655D] dark:text-[#8E9691] italic">
+                        “{a.instructions}”
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfirmState({
+                        title: 'Delete this address?',
+                        description: `Are you sure you want to remove "${a.label}" (${a.line1}, ${a.city}) from your saved addresses?`,
+                        confirmLabel: 'Yes, Delete',
+                        cancelLabel: 'Keep Address',
+                        onConfirm: () => removeAddress(a.id),
+                      })
+                    }
+                    className="p-1.5 text-[#6B655D] hover:text-rose-600 cursor-pointer shrink-0"
+                    aria-label="Remove address"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            )}
           </div>
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!newAddr.line1 || !newAddr.pincode) return;
-              addAddress(newAddr);
-              setNewAddr({ ...newAddr, line1: '', locality: '', pincode: '' });
+              if (!newAddr.recipient.trim()) {
+                pushToast('Please enter the recipient full name.', 'error');
+                return;
+              }
+              if (!newAddr.phone.trim()) {
+                pushToast('Please enter a valid contact phone number.', 'error');
+                return;
+              }
+              if (!newAddr.email.trim() || !newAddr.email.includes('@')) {
+                pushToast('Please enter a valid email address.', 'error');
+                return;
+              }
+              if (!newAddr.line1.trim()) {
+                pushToast('Please enter your building, flat, or street address.', 'error');
+                return;
+              }
+              if (newAddr.pincode.length !== 6) {
+                pushToast('Please enter a valid 6-digit pincode.', 'error');
+                return;
+              }
+              if (!newAddr.verifiedConsent) {
+                pushToast('Please confirm that this address belongs to you.', 'error');
+                return;
+              }
+              addAddress({
+                label: newAddr.label.trim() || 'Home',
+                recipient: newAddr.recipient.trim(),
+                phone: newAddr.phone.trim(),
+                alternatePhone: newAddr.alternatePhone.trim() || undefined,
+                email: newAddr.email.trim(),
+                line1: newAddr.line1.trim(),
+                landmark: newAddr.landmark.trim() || undefined,
+                locality: newAddr.locality.trim(),
+                city: newAddr.city,
+                state: newAddr.state.trim() || undefined,
+                pincode: newAddr.pincode,
+                idType: newAddr.idType || undefined,
+                idLast4: newAddr.idLast4.trim() || undefined,
+                instructions: newAddr.instructions.trim() || undefined,
+                verifiedConsent: true,
+              });
+              setPinnyPop((p) => p + 1);
+              setNewAddr((prev) => ({
+                ...prev,
+                alternatePhone: '',
+                line1: '',
+                landmark: '',
+                locality: '',
+                pincode: '',
+                idType: '',
+                idLast4: '',
+                instructions: '',
+                verifiedConsent: false,
+              }));
             }}
-            className="p-6 bg-white dark:bg-[#121714] border border-[#E5E1D8] dark:border-[#242D28] space-y-3.5"
+            className="p-6 bg-white dark:bg-[#121714] border border-[#E5E1D8] dark:border-[#242D28] space-y-4"
           >
-            <h3 className="font-serif text-lg font-semibold">Add delivery address</h3>
-            <div className="grid grid-cols-2 gap-3">
-              <input value={newAddr.label} onChange={(e) => setNewAddr({ ...newAddr, label: e.target.value })} placeholder="Label (Home/Office)" className="px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]" />
-              <input value={newAddr.pincode} onChange={(e) => setNewAddr({ ...newAddr, pincode: e.target.value })} placeholder="Pincode" required className="px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]" />
+            <div>
+              <h3 className="font-serif text-xl font-semibold text-[#1C1B19] dark:text-[#F4F3EF]">
+                Add delivery address
+              </h3>
+              <p className="text-xs text-[#6B655D] dark:text-[#8E9691] mt-0.5">
+                Provide complete contact &amp; verification details so sellers know this is a genuine doorstep.
+              </p>
             </div>
-            <input value={newAddr.line1} onChange={(e) => setNewAddr({ ...newAddr, line1: e.target.value })} placeholder="Building / street address" required className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]" />
-            <div className="grid grid-cols-2 gap-3">
-              <input value={newAddr.locality} onChange={(e) => setNewAddr({ ...newAddr, locality: e.target.value })} placeholder="Area / Locality" className="px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]" />
-              <input value={newAddr.city} onChange={(e) => setNewAddr({ ...newAddr, city: e.target.value })} placeholder="City" className="px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]" />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  Address Label
+                </label>
+                <select
+                  value={newAddr.label}
+                  onChange={(e) => setNewAddr({ ...newAddr, label: e.target.value })}
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                >
+                  <option value="Home">Home</option>
+                  <option value="Work / Office">Work / Office</option>
+                  <option value="Event Venue">Event Venue</option>
+                  <option value="Family Home">Family Home</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  6-Digit Pincode *
+                </label>
+                <input
+                  value={newAddr.pincode}
+                  inputMode="numeric"
+                  maxLength={6}
+                  onChange={(e) =>
+                    setNewAddr({
+                      ...newAddr,
+                      pincode: e.target.value.replace(/\D/g, '').slice(0, 6),
+                    })
+                  }
+                  placeholder="e.g. 400050"
+                  required
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                />
+              </div>
             </div>
-            <button type="submit" className="w-full py-2.5 bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-xs font-semibold tracking-[0.1em] uppercase cursor-pointer">
-              Save Address
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  Recipient Full Name *
+                </label>
+                <input
+                  value={newAddr.recipient}
+                  onChange={(e) => setNewAddr({ ...newAddr, recipient: e.target.value })}
+                  placeholder="Full name as on ID"
+                  required
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  value={newAddr.email}
+                  onChange={(e) => setNewAddr({ ...newAddr, email: e.target.value })}
+                  placeholder="you@example.com"
+                  required
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  Primary Phone / WhatsApp *
+                </label>
+                <input
+                  type="tel"
+                  value={newAddr.phone}
+                  onChange={(e) => setNewAddr({ ...newAddr, phone: e.target.value })}
+                  placeholder="+91 98XXXXXXXX"
+                  required
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  Alternate Phone (Optional)
+                </label>
+                <input
+                  type="tel"
+                  value={newAddr.alternatePhone}
+                  onChange={(e) => setNewAddr({ ...newAddr, alternatePhone: e.target.value })}
+                  placeholder="Backup contact number"
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                Building / Flat / Street Address *
+              </label>
+              <input
+                value={newAddr.line1}
+                onChange={(e) => setNewAddr({ ...newAddr, line1: e.target.value })}
+                placeholder="House/Flat no., building name, road"
+                required
+                className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  Nearby Landmark *
+                </label>
+                <input
+                  value={newAddr.landmark}
+                  onChange={(e) => setNewAddr({ ...newAddr, landmark: e.target.value })}
+                  placeholder="e.g. Near Metro Gate 2"
+                  required
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  Area / Locality *
+                </label>
+                <input
+                  value={newAddr.locality}
+                  onChange={(e) => setNewAddr({ ...newAddr, locality: e.target.value })}
+                  placeholder="e.g. Indiranagar / Bandra"
+                  required
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  City *
+                </label>
+                <select
+                  value={newAddr.city}
+                  onChange={(e) => {
+                    const selected = INDIAN_CITIES.find((c) => c.name === e.target.value);
+                    setNewAddr({
+                      ...newAddr,
+                      city: e.target.value,
+                      state: selected?.state || newAddr.state,
+                    });
+                  }}
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                >
+                  {INDIAN_CITIES.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                  State
+                </label>
+                <input
+                  value={newAddr.state}
+                  onChange={(e) => setNewAddr({ ...newAddr, state: e.target.value })}
+                  placeholder="e.g. Maharashtra"
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28]"
+                />
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28] space-y-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#1B4332] dark:text-[#74C69D]">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Identity verification (optional quick check)</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                    ID Proof Type
+                  </label>
+                  <select
+                    value={newAddr.idType}
+                    onChange={(e) =>
+                      setNewAddr({
+                        ...newAddr,
+                        idType: e.target.value as NonNullable<SavedAddress['idType']> | '',
+                      })
+                    }
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#121714] border border-[#E5E1D8] dark:border-[#242D28]"
+                  >
+                    <option value="">Select ID type</option>
+                    <option value="Aadhaar Card">Aadhaar Card</option>
+                    <option value="PAN Card">PAN Card</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Driving Licence">Driving Licence</option>
+                    <option value="Voter ID">Voter ID</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                    Last 4 Digits / ID Ref
+                  </label>
+                  <input
+                    value={newAddr.idLast4}
+                    maxLength={12}
+                    onChange={(e) => setNewAddr({ ...newAddr, idLast4: e.target.value })}
+                    placeholder="e.g. 4829"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#121714] border border-[#E5E1D8] dark:border-[#242D28]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-[#6B655D] dark:text-[#8E9691] mb-1">
+                Delivery / Gate Instructions (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={newAddr.instructions}
+                onChange={(e) => setNewAddr({ ...newAddr, instructions: e.target.value })}
+                placeholder="Tower/floor, guard intercom, or preferred pickup time"
+                className="w-full px-3.5 py-2 text-sm bg-[#FAF9F6] dark:bg-[#0E110F] border border-[#E5E1D8] dark:border-[#242D28] resize-none"
+              />
+            </div>
+
+            <label className="flex items-start gap-2.5 text-xs text-[#4B463F] dark:text-[#C5C9C6] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={newAddr.verifiedConsent}
+                onChange={(e) =>
+                  setNewAddr({ ...newAddr, verifiedConsent: e.target.checked })
+                }
+                required
+                className="mt-0.5 accent-[#1B4332]"
+              />
+              <span>
+                I confirm this address is genuine and belongs to me, and I am reachable here for outfit delivery and return pickup.
+              </span>
+            </label>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 bg-[#1B4332] hover:bg-[#2D6A4F] dark:bg-[#40916C] dark:hover:bg-[#52B788] text-white text-xs font-semibold tracking-[0.1em] uppercase transition-colors cursor-pointer"
+            >
+              Save Verified Address
             </button>
           </form>
         </div>
